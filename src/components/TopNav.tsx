@@ -17,16 +17,20 @@ export function TopNav({ variant = 'app' }: { variant?: 'app' | 'hero' }) {
   if (variant === 'hero') {
     return (
       <nav className="topbar" style={brandVars}>
-        <Link to="/explore">EXPLORE</Link>
-        {me ? (
-          <>
-            <Link to="/dashboard">DASHBOARD</Link>
-            <Link to={`/${me.username}`}>MY PORTFOLIO</Link>
-            <button type="button" className="nav-btn" onClick={signOut}>LOG OUT</button>
-          </>
-        ) : (
-          <Link to="/login" className="nav-btn">LOGIN</Link>
-        )}
+        <Link to="/" aria-label="WECR8 home" className="topbar-logo">
+          <Logo color="#FFFFFF" height={36} />
+        </Link>
+        <div className="links">
+          <Link to="/explore">EXPLORE</Link>
+          {me ? (
+            <>
+              <Link to="/dashboard">DASHBOARD</Link>
+              <button type="button" className="nav-btn" onClick={signOut}>LOG OUT</button>
+            </>
+          ) : (
+            <Link to="/login" className="nav-btn">LOGIN</Link>
+          )}
+        </div>
       </nav>
     );
   }
@@ -42,7 +46,6 @@ export function TopNav({ variant = 'app' }: { variant?: 'app' | 'hero' }) {
         {me && (
           <>
             <Link to="/dashboard" className={isActive('/dashboard')}>DASHBOARD</Link>
-            <Link to={`/${me.username}`}>MY PORTFOLIO</Link>
             <button type="button" className="nav-btn" onClick={signOut}>LOG OUT</button>
           </>
         )}

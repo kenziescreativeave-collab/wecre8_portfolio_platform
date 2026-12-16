@@ -41,13 +41,14 @@ export default function Landing() {
           <Link className="btn pill" to="/signup">Create your portfolio</Link>
 
           <div className="collage-img">
-            <img src="/images/landing-collage.png" alt="Mandy Malcolm portfolio showcase" />
+            <img src="/images/landing-collage.png" alt="WECR8 portfolio showcase" />
           </div>
         </div>
       </header>
 
       <section className="section">
         <div className="container">
+          <div className="cat-section">
           <h2>MADE FOR EVERY KIND OF CREATIVE.</h2>
           <p className="lead">From digital designs to hands-on artistry, your work belongs here.</p>
           <div className="cat-list">
@@ -57,6 +58,7 @@ export default function Landing() {
                 {c.label}
               </div>
             ))}
+          </div>
           </div>
         </div>
       </section>

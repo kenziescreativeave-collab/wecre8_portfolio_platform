@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ProjectSettingsModal } from '../components/ProjectSettingsModal';
 import { Logo } from '../components/Logo';
@@ -91,10 +91,28 @@ export default function ProjectBuilder() {
   const patch = (p: Partial<Project>) =>
     update((d) => ({ ...d, projects: d.projects.map((x) => (x.id === project.id ? { ...x, ...p } : x)) }));
 
-  const setBlocks = (fn: (bs: Block[]) => Block[]) => patch({ blocks: fn(project.blocks) });
+  // Functional updates so async uploads never overwrite edits made while a file was reading.
+  const setBlocks = (fn: (bs: Block[]) => Block[]) =>
+    update((d) => ({ ...d, projects: d.projects.map((x) => (x.id === project.id ? { ...x, blocks: fn(x.blocks) } : x)) }));
   const addBlock = (type: BlockType) => setBlocks((bs) => [...bs, newBlock(type)]);
+  const insertBlock = (index: number, type: BlockType) =>
+    setBlocks((bs) => [...bs.slice(0, index), newBlock(type), ...bs.slice(index)]);
   const updateBlock = (bid: string, p: Partial<Block>) =>
     setBlocks((bs) => bs.map((b) => (b.id === bid ? ({ ...b, ...p } as Block) : b)));
+
+  // Files go straight into blocks: one image block per file, or one grid block for a photo grid.
+  const onMediaFiles = async (type: 'image' | 'grid', files: File[], index: number) => {
+    const srcs: string[] = [];
+    for (const f of files) {
+      const d = await readImage(f);
+      if (d) srcs.push(d);
+    }
+    if (srcs.length === 0) return;
+    const added: Block[] = type === 'grid'
+      ? [{ id: uid('blk'), type: 'grid', images: srcs }]
+      : srcs.map((src) => ({ id: uid('blk'), type: 'image' as const, src }));
+    setBlocks((bs) => [...bs.slice(0, index), ...added, ...bs.slice(index)]);
+  };
   const removeBlock = (bid: string) => setBlocks((bs) => bs.filter((b) => b.id !== bid));
   const moveBlock = (bid: string, dir: -1 | 1) =>
     setBlocks((bs) => {
@@ -159,33 +177,50 @@ export default function ProjectBuilder() {
       {notice && <div className="notice" onClick={() => setNotice(null)}>{notice}</div>}
 
       <div className="builder">
-        <main className="canvas">
+        <main
+          className={`canvas ${project.blocks.length ? 'has-blocks' : ''}`}
+          onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+          onDrop={(e) => {
+            const files = Array.from(e.dataTransfer.files).filter((f) => ACCEPTED_IMG.includes(f.type));
+            if (files.length === 0) return;
+            e.preventDefault();
+            onMediaFiles('image', files, project.blocks.length);
+          }}
+        >
           {project.blocks.length === 0 ? (
             <div className="starter">
               <h2>Start building your project:</h2>
               <div className="starter-grid">
-                {BLOCK_OPTIONS.map((o) => (
-                  <button key={o.type} className="starter-item" onClick={() => addBlock(o.type)}>
-                    <span className="starter-circle">{o.icon}</span>
-                    {o.label}
-                  </button>
-                ))}
+                {BLOCK_OPTIONS.map((o) =>
+                  o.type === 'image' || o.type === 'grid' ? (
+                    <MediaPick key={o.type} type={o.type} className="starter-item" onFiles={(t, fs) => onMediaFiles(t, fs, 0)}>
+                      <span className="starter-circle">{o.icon}</span>
+                      {o.label}
+                    </MediaPick>
+                  ) : (
+                    <button key={o.type} className="starter-item" onClick={() => addBlock(o.type)}>
+                      <span className="starter-circle">{o.icon}</span>
+                      {o.label}
+                    </button>
+                  ),
+                )}
               </div>
             </div>
           ) : (
             <div className="block-list">
+              <Seam index={0} onAdd={(t) => insertBlock(0, t)} onFiles={(t, fs) => onMediaFiles(t, fs, 0)} />
               {project.blocks.map((b, i) => (
-                <div className="block" key={b.id}>
-                  <div className="block-tools">
-                    <span className="hint">{BLOCK_OPTIONS.find((o) => o.type === b.type)?.label}</span>
-                    <span>
-                      <button className="icon-btn" onClick={() => moveBlock(b.id, -1)} disabled={i === 0} aria-label="Move up">↑</button>
-                      <button className="icon-btn" onClick={() => moveBlock(b.id, 1)} disabled={i === project.blocks.length - 1} aria-label="Move down">↓</button>
-                      <button className="icon-btn danger" onClick={() => removeBlock(b.id)} aria-label="Remove block">✕</button>
-                    </span>
-                  </div>
-                  <BlockEditor block={b} onChange={(p) => updateBlock(b.id, p)} />
-                </div>
+                <Fragment key={b.id}>
+                  <BlockFrame
+                    index={i}
+                    total={project.blocks.length}
+                    onMove={(dir) => moveBlock(b.id, dir)}
+                    onRemove={() => removeBlock(b.id)}
+                  >
+                    <BlockEditor block={b} onChange={(p) => updateBlock(b.id, p)} />
+                  </BlockFrame>
+                  <Seam index={i + 1} onAdd={(t) => insertBlock(i + 1, t)} onFiles={(t, fs) => onMediaFiles(t, fs, i + 1)} />
+                </Fragment>
               ))}
             </div>
           )}
@@ -195,12 +230,19 @@ export default function ProjectBuilder() {
           <section className="side-card">
             <div className="side-head">Add Content</div>
             <div className="add-grid">
-              {BLOCK_OPTIONS.map((o) => (
-                <button key={o.type} className="add-tile" onClick={() => addBlock(o.type)}>
-                  <span>{o.icon}</span>
-                  {o.label}
-                </button>
-              ))}
+              {BLOCK_OPTIONS.map((o) =>
+                o.type === 'image' || o.type === 'grid' ? (
+                  <MediaPick key={o.type} type={o.type} className="add-tile" onFiles={(t, fs) => onMediaFiles(t, fs, project.blocks.length)}>
+                    <span>{o.icon}</span>
+                    {o.label}
+                  </MediaPick>
+                ) : (
+                  <button key={o.type} className="add-tile" onClick={() => addBlock(o.type)}>
+                    <span>{o.icon}</span>
+                    {o.label}
+                  </button>
+                ),
+              )}
             </div>
           </section>
 
@@ -293,22 +335,129 @@ function firstImage(p: Project): string {
   return '';
 }
 
+const ACCEPTED_IMG = ['image/jpeg', 'image/png', 'image/gif'];
+
+// Label that opens the native picker directly. The file input is hidden, so no "Choose File" bar shows.
+function MediaPick({
+  type,
+  className,
+  title,
+  children,
+  onFiles,
+}: {
+  type: 'image' | 'grid';
+  className: string;
+  title?: string;
+  children: ReactNode;
+  onFiles: (type: 'image' | 'grid', files: File[]) => void;
+}) {
+  return (
+    <label className={className} title={title}>
+      {children}
+      <input
+        type="file"
+        accept={ACCEPTED_IMG.join(',')}
+        multiple={type === 'grid'}
+        hidden
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = '';
+          if (files.length) onFiles(type, files);
+        }}
+      />
+    </label>
+  );
+}
+
+// Thin seam between blocks. Shows an accent line and a centered + on hover; zero layout height.
+function Seam({
+  index,
+  onAdd,
+  onFiles,
+}: {
+  index: number;
+  onAdd: (type: BlockType) => void;
+  onFiles: (type: 'image' | 'grid', files: File[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={`seam ${open ? 'open' : ''}`} data-seam={index}>
+      <span className="seam-line" />
+      <button type="button" className="seam-plus" aria-label="Insert block here" onClick={() => setOpen(!open)}>+</button>
+      {open && (
+        <div className="seam-menu" role="menu">
+          {BLOCK_OPTIONS.map((o) =>
+            o.type === 'image' || o.type === 'grid' ? (
+              <MediaPick key={o.type} type={o.type} className="seam-opt" onFiles={(t, fs) => { setOpen(false); onFiles(t, fs); }}>
+                {o.label}
+              </MediaPick>
+            ) : (
+              <button key={o.type} type="button" className="seam-opt" onClick={() => { setOpen(false); onAdd(o.type); }}>
+                {o.label}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Wraps every block. Controls only appear while hovering the block.
+function BlockFrame({
+  index,
+  total,
+  onMove,
+  onRemove,
+  children,
+}: {
+  index: number;
+  total: number;
+  onMove: (dir: -1 | 1) => void;
+  onRemove: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="blk">
+      {children}
+      <div className="blk-ctl" role="toolbar" aria-label="Block controls">
+        <button type="button" className="ctl" onClick={() => onMove(-1)} disabled={index === 0} aria-label="Move up">↑</button>
+        <button type="button" className="ctl" onClick={() => onMove(1)} disabled={index === total - 1} aria-label="Move down">↓</button>
+        <button type="button" className="ctl danger" onClick={onRemove} aria-label="Delete block">✕</button>
+      </div>
+    </div>
+  );
+}
+
 function BlockEditor({ block, onChange }: { block: Block; onChange: (p: Partial<Block>) => void }) {
   switch (block.type) {
     case 'image':
+      if (!block.src) {
+        return (
+          <MediaPick type="image" className="media-drop" onFiles={async (_t, fs) => {
+            const d = await readImage(fs[0]);
+            if (d) onChange({ src: d } as Partial<Block>);
+          }}>
+            <span className="media-drop-icon">{BLOCK_OPTIONS[0].icon}</span>
+            <span>Click or drop an image</span>
+          </MediaPick>
+        );
+      }
       return (
-        <div>
-          {block.src && <img src={block.src} alt="" style={{ width: '100%', display: 'block' }} />}
-          <input type="file" accept="image/jpeg,image/png,image/gif" onChange={async (e) => {
-            const f = e.target.files?.[0];
-            if (f) { const d = await readImage(f); if (d) onChange({ src: d } as Partial<Block>); }
-          }} />
+        <div className="blk-media">
+          <img src={block.src} alt="" />
+          <MediaPick type="image" className="ctl wide-ctl" title="Replace image" onFiles={async (_t, fs) => {
+            const d = await readImage(fs[0]);
+            if (d) onChange({ src: d } as Partial<Block>);
+          }}>
+            Replace
+          </MediaPick>
         </div>
       );
     case 'text':
       return (
         <textarea
-          className="block-text"
+          className="blk-text"
           placeholder="Write something about this part of the project"
           value={block.text}
           onChange={(e) => onChange({ text: e.target.value } as Partial<Block>)}
@@ -316,7 +465,7 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (p: Partial<
       );
     case 'video':
       return (
-        <div className="field">
+        <div className="blk-embed">
           <input placeholder="Paste a YouTube, Vimeo, SoundCloud, or direct video/audio link" value={block.url}
             onChange={(e) => onChange({ url: e.target.value } as Partial<Block>)} />
           {block.url && <span className="hint">Preview will load from the link.</span>}
@@ -324,7 +473,7 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (p: Partial<
       );
     case 'embed':
       return (
-        <div className="field">
+        <div className="blk-embed">
           <input placeholder="Paste an https:// embed link" value={block.url}
             onChange={(e) => onChange({ url: e.target.value } as Partial<Block>)} />
           {block.url.startsWith('https://') && (
@@ -333,19 +482,36 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (p: Partial<
         </div>
       );
     case 'grid':
+      if (block.images.length === 0) {
+        return (
+          <MediaPick type="grid" className="media-drop" onFiles={async (_t, fs) => {
+            const out: string[] = [];
+            for (const f of fs) {
+              const d = await readImage(f);
+              if (d) out.push(d);
+            }
+            onChange({ images: out } as Partial<Block>);
+          }}>
+            <span className="media-drop-icon">{BLOCK_OPTIONS[4].icon}</span>
+            <span>Click or drop photos</span>
+          </MediaPick>
+        );
+      }
       return (
-        <div>
-          <div className="grid-preview">
+        <div className="blk-grid-wrap">
+          <div className="blk-grid">
             {block.images.map((src, i) => <img key={i} src={src} alt="" />)}
           </div>
-          <input type="file" multiple accept="image/jpeg,image/png,image/gif" onChange={async (e) => {
+          <MediaPick type="grid" className="ctl wide-ctl" title="Add photos" onFiles={async (_t, fs) => {
             const out: string[] = [];
-            for (const f of Array.from(e.target.files ?? [])) {
+            for (const f of fs) {
               const d = await readImage(f);
               if (d) out.push(d);
             }
             onChange({ images: [...block.images, ...out] } as Partial<Block>);
-          }} />
+          }}>
+            Add photos
+          </MediaPick>
         </div>
       );
   }

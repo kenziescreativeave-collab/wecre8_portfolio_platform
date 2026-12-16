@@ -28,6 +28,7 @@ export default function Dashboard() {
   const profile = db.profiles.find((p) => p.userId === userId)!;
   const projects = db.projects.filter((p) => p.userId === userId);
   const boards = db.boards.filter((b) => b.userId === userId);
+  const sharedBoards = db.boards.filter((b) => b.userId !== userId && (b.members ?? []).includes(userId));
   const collabs = projects.filter((p) => p.collaborators.length > 0);
 
   const setProfile = (patch: Partial<Profile>) =>
@@ -49,8 +50,9 @@ export default function Dashboard() {
   const accent = { ['--accent' as string]: profile.accent } as CSSProperties;
 
   return (
-    <div style={{ ...accent, minHeight: '100vh', background: '#f8f8f8' }}>
+    <div>
       <TopNav />
+      <div className={`portfolio-theme theme-${profile.theme}`} style={{ ...accent, minHeight: '100vh' }}>
 
       {/* Banner upload zone: the whole banner is the upload target */}
       <label
@@ -80,7 +82,8 @@ export default function Dashboard() {
           </label>
 
           <div className="dash-identity">
-            <InlineText value={profile.displayName} label="Display name" className="sidebar-name" onSave={(v) => setProfile({ displayName: v })} />
+            <h1 className="sidebar-name">{profile.displayName}</h1>
+            <Link to="/dashboard/settings" className="mini-link">Account settings</Link>
             <InlineSelect label="Edit Availability" value={profile.availability} options={AVAILABILITY} onSave={(v) => setProfile({ availability: v as Availability })} />
             <InlineText value={profile.title} label="Edit Title" placeholder="Brand Design | Clothing Mockups" onSave={(v) => setProfile({ title: v })} />
             <InlineText value={profile.location} label="Edit Location" onSave={(v) => setProfile({ location: v })} />
@@ -102,12 +105,14 @@ export default function Dashboard() {
 
           <ListEditor
             title="Social Media Links"
+            addLabel="Add Social"
             items={profile.socials}
             placeholders={['Platform (e.g. Pinterest)', 'https://…']}
             onChange={(socials) => setProfile({ socials })}
           />
           <ListEditor
             title="Links (Up to 10)"
+            addLabel="Add Link"
             items={profile.links}
             max={10}
             placeholders={['Label', 'https://…']}
@@ -116,7 +121,12 @@ export default function Dashboard() {
           <ToolEditor tools={profile.tools} onChange={(tools) => setProfile({ tools })} />
 
           <div className="side-section">
-            <label className="hint" htmlFor="accent">Accent color (buttons, tabs, links)</label>
+            <span className="side-label">Appearance</span>
+            <div className="seg" role="group" aria-label="Portfolio theme">
+              <button type="button" className={profile.theme === 'light' ? 'on' : ''} onClick={() => setProfile({ theme: 'light' })}>Light</button>
+              <button type="button" className={profile.theme === 'dark' ? 'on' : ''} onClick={() => setProfile({ theme: 'dark' })}>Dark</button>
+            </div>
+            <label className="side-label" htmlFor="accent">Accent color (buttons, tabs, links)</label>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <input id="accent" className="swatch" type="color" value={profile.accent} onChange={(e) => setProfile({ accent: e.target.value })} />
               <span className="hint">{profile.accent}</span>
@@ -140,15 +150,16 @@ export default function Dashboard() {
             <button className={tab === 'projects' ? 'active' : ''} onClick={() => setTab('projects')}>Projects</button>
             <button className={tab === 'boards' ? 'active' : ''} onClick={() => setTab('boards')}>Boards</button>
             <button className={tab === 'collabs' ? 'active' : ''} onClick={() => setTab('collabs')}>Collaborations</button>
-            <Link to={`/${account.username}`} style={{ marginLeft: 'auto', fontSize: 13, alignSelf: 'center' }}>View public page →</Link>
+            <a href={`/${account.username}`} target="_blank" rel="noopener noreferrer" style={{ marginLeft: 'auto', fontSize: 13, alignSelf: 'center' }}>View public page →</a>
           </nav>
 
           <div className="dash-panel">
             {tab === 'projects' && <ProjectsTab projects={projects} onCreate={createProject} update={update} />}
-            {tab === 'boards' && <BoardsTab db={db} userId={userId} boards={boards} update={update} />}
+            {tab === 'boards' && <BoardsTab db={db} userId={userId} boards={boards} sharedBoards={sharedBoards} update={update} />}
             {tab === 'collabs' && <CollabsTab projects={collabs} />}
           </div>
         </main>
+      </div>
       </div>
     </div>
   );
@@ -240,25 +251,28 @@ function CtaEditor({ profile, setProfile }: { profile: Profile; setProfile: (p: 
 // List of label/url pairs with a + button to add.
 function ListEditor({
   title,
+  addLabel,
   items,
   placeholders,
   max,
   onChange,
 }: {
   title: string;
+  addLabel: string;
   items: Labeled[];
   placeholders: [string, string];
   max?: number;
   onChange: (items: Labeled[]) => void;
 }) {
+  const [open, setOpen] = useState(false);
   const [label, setLabel] = useState('');
   const [url, setUrl] = useState('');
   const full = max !== undefined && items.length >= max;
-  const add = () => {
+  const close = () => { setLabel(''); setUrl(''); setOpen(false); };
+  const save = () => {
     if (!label.trim() || !url.trim() || full) return;
     onChange([...items, { label: label.trim(), url: url.trim() }]);
-    setLabel('');
-    setUrl('');
+    close();
   };
   return (
     <div className="side-section">
@@ -269,23 +283,32 @@ function ListEditor({
           <button className="icon-btn danger" aria-label={`Remove ${it.label}`} onClick={() => onChange(items.filter((_, j) => j !== i))}>✕</button>
         </div>
       ))}
-      <div className="link-add">
-        <input placeholder={placeholders[0]} value={label} onChange={(e) => setLabel(e.target.value)} disabled={full} aria-label={`${title} label`} />
-        <input placeholder={placeholders[1]} value={url} onChange={(e) => setUrl(e.target.value)} disabled={full} aria-label={`${title} URL`} />
-        <button type="button" className="plus-btn" onClick={add} aria-label={`Add to ${title}`} disabled={full}>+</button>
-      </div>
+      {!open && !full && (
+        <button type="button" className="add-trigger" onClick={() => setOpen(true)}>+ {addLabel}</button>
+      )}
+      {open && (
+        <div className="link-add">
+          <input placeholder={placeholders[0]} value={label} onChange={(e) => setLabel(e.target.value)} aria-label={`${title} label`} autoFocus />
+          <input placeholder={placeholders[1]} value={url} onChange={(e) => setUrl(e.target.value)} aria-label={`${title} URL`} />
+          <div className="link-add-actions">
+            <button type="button" className="mini-btn" onClick={close}>Cancel</button>
+            <button type="button" className="mini-btn on" onClick={save}>Save</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 function ToolEditor({ tools, onChange }: { tools: Profile['tools']; onChange: (t: Profile['tools']) => void }) {
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('');
-  const add = async () => {
+  const close = () => { setName(''); setIcon(''); setOpen(false); };
+  const save = () => {
     if (!name.trim()) return;
     onChange([...tools, { name: name.trim(), icon }]);
-    setName('');
-    setIcon('');
+    close();
   };
   return (
     <div className="side-section">
@@ -297,19 +320,29 @@ function ToolEditor({ tools, onChange }: { tools: Profile['tools']; onChange: (t
           </button>
         ))}
       </div>
-      <div className="link-add">
-        <input placeholder="Tool name or website" value={name} onChange={(e) => setName(e.target.value)} aria-label="Tool name" />
-        <input placeholder="Icon URL (optional)" value={icon} onChange={(e) => setIcon(e.target.value)} aria-label="Tool icon URL" />
-        <button type="button" className="plus-btn" onClick={add} aria-label="Add tool">+</button>
-      </div>
-      <label className="hint" style={{ display: 'block', marginTop: 4 }}>
-        Or upload icon: <input type="file" accept="image/png,image/jpeg,image/gif" onChange={async (e) => {
-          const f = e.target.files?.[0];
-          if (!f) return;
-          const d = await readImage(f);
-          if (d) onChange([...tools, { name: f.name.replace(/\.\w+$/, ''), icon: d }]);
-        }} />
-      </label>
+      {!open && (
+        <button type="button" className="add-trigger" onClick={() => setOpen(true)}>+ Add Tool</button>
+      )}
+      {open && (
+        <div className="link-add">
+          <input placeholder="Tool name or website" value={name} onChange={(e) => setName(e.target.value)} aria-label="Tool name" autoFocus />
+          <input placeholder="Icon URL (optional)" value={icon} onChange={(e) => setIcon(e.target.value)} aria-label="Tool icon URL" />
+          <label className="hint file-pick">
+            Or upload icon
+            <input type="file" accept="image/png,image/jpeg,image/gif" onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              const d = await readImage(f);
+              if (d) setIcon(d);
+              if (!name.trim()) setName(f.name.replace(/\.\w+$/, ''));
+            }} />
+          </label>
+          <div className="link-add-actions">
+            <button type="button" className="mini-btn" onClick={close}>Cancel</button>
+            <button type="button" className="mini-btn on" onClick={save}>Save</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -357,12 +390,63 @@ function ProjectsTab({ projects, onCreate, update }: { projects: Project[]; onCr
   );
 }
 
-function BoardsTab({ db, userId, boards, update }: { db: DB; userId: string; boards: Board[]; update: (fn: (d: DB) => DB) => void }) {
+function BoardsTab({
+  db,
+  userId,
+  boards,
+  sharedBoards,
+  update,
+}: {
+  db: DB;
+  userId: string;
+  boards: Board[];
+  sharedBoards: Board[];
+  update: (fn: (d: DB) => DB) => void;
+}) {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<BoardCategory>('personal');
   const [pick, setPick] = useState<Record<string, string>>({});
+  const [inviteName, setInviteName] = useState<Record<string, string>>({});
+  const [inviteErr, setInviteErr] = useState<Record<string, string>>({});
 
   const setBoards = (fn: (bs: Board[]) => Board[]) => update((d) => ({ ...d, boards: fn(d.boards) }));
+  const usernameOf = (uid: string) => db.accounts.find((a) => a.id === uid)?.username ?? 'unknown';
+
+  // Owner: permanently removes the board for everyone.
+  const deleteBoard = (b: Board) => {
+    if (!window.confirm(`Delete "${b.title}" permanently? Collaborators will lose access too.`)) return;
+    setBoards((bs) => bs.filter((x) => x.id !== b.id));
+  };
+
+  // Collaborator: removes only this user from the board; the owner and other members keep it.
+  const leaveBoard = (b: Board) => {
+    if (!window.confirm(`Remove "${b.title}" from your dashboard? It stays available to the owner and other collaborators.`)) return;
+    setBoards((bs) => bs.map((x) => (x.id === b.id ? { ...x, members: (x.members ?? []).filter((m) => m !== userId) } : x)));
+  };
+
+  const invite = (b: Board) => {
+    const name = (inviteName[b.id] ?? '').trim().replace(/^@/, '').toLowerCase();
+    const acc = db.accounts.find((a) => a.username === name);
+    const setErr = (msg: string) => setInviteErr((e) => ({ ...e, [b.id]: msg }));
+    if (!name) return setErr('Enter a username.');
+    if (!acc) return setErr('No creator with that username.');
+    if (acc.id === b.userId || (b.members ?? []).includes(acc.id)) return setErr('Already on this board.');
+    setBoards((bs) => bs.map((x) => (x.id === b.id ? { ...x, members: [...(x.members ?? []), acc.id] } : x)));
+    setInviteName((n) => ({ ...n, [b.id]: '' }));
+    setErr('');
+  };
+
+  const removeMember = (b: Board, memberId: string) =>
+    setBoards((bs) => bs.map((x) => (x.id === b.id ? { ...x, members: (x.members ?? []).filter((m) => m !== memberId) } : x)));
+
+  const thumbs = (b: Board) => (
+    <div className="board-thumbs">
+      {b.items.map((it, i) => {
+        const src = it.kind === 'image' ? it.src : db.projects.find((p) => p.id === it.projectId)?.cover;
+        return src ? <img key={i} src={src} alt="" /> : null;
+      })}
+    </div>
+  );
 
   const create = (e: FormEvent) => {
     e.preventDefault();
@@ -406,12 +490,13 @@ function BoardsTab({ db, userId, boards, update }: { db: DB; userId: string; boa
           : 'Community: your projects plus projects from other WeCre8 creators.'}
       </p>
 
-      {boards.length === 0 && <p className="hint">No boards yet.</p>}
+      {boards.length === 0 && sharedBoards.length === 0 && <p className="hint">No boards yet.</p>}
       {boards.map((b) => (
         <div key={b.id} className="board-row">
           <div className="panel-head">
             <strong>{b.title}</strong>
             <span className="tag">{b.category === 'personal' ? 'Personal' : 'Community'}</span>
+            <button className="mini-btn danger" style={{ marginLeft: 'auto' }} onClick={() => deleteBoard(b)}>Delete board</button>
           </div>
           <div className="add-row">
             <select value={pick[b.id] ?? ''} onChange={(e) => setPick({ ...pick, [b.id]: e.target.value })}>
@@ -425,12 +510,40 @@ function BoardsTab({ db, userId, boards, update }: { db: DB; userId: string; boa
               Upload inspiration: <input type="file" accept={ACCEPTED_TYPES.join(',')} onChange={(e) => uploadImage(b, e)} />
             </label>
           )}
-          <div className="board-thumbs">
-            {b.items.map((it, i) => {
-              const src = it.kind === 'image' ? it.src : db.projects.find((p) => p.id === it.projectId)?.cover;
-              return src ? <img key={i} src={src} alt="" /> : null;
-            })}
+          <div className="board-members">
+            <span className="hint">
+              Collaborators: {(b.members ?? []).length === 0 ? 'none' : (b.members ?? []).map((m) => `@${usernameOf(m)}`).join(', ')}
+            </span>
+            {(b.members ?? []).map((m) => (
+              <button key={m} className="mini-btn" style={{ marginLeft: 6 }} onClick={() => removeMember(b, m)}>
+                Remove @{usernameOf(m)} ✕
+              </button>
+            ))}
+            <div className="add-row" style={{ marginTop: 6 }}>
+              <input
+                placeholder="Invite by username"
+                aria-label="Invite collaborator by username"
+                value={inviteName[b.id] ?? ''}
+                onChange={(e) => setInviteName({ ...inviteName, [b.id]: e.target.value })}
+                onKeyDown={(e) => { if (e.key === 'Enter') invite(b); }}
+              />
+              <button className="mini-btn on" type="button" onClick={() => invite(b)}>Invite</button>
+            </div>
+            {inviteErr[b.id] && <p className="error" style={{ marginTop: 6 }}>{inviteErr[b.id]}</p>}
           </div>
+          {thumbs(b)}
+        </div>
+      ))}
+
+      {sharedBoards.length > 0 && <h3 style={{ margin: '24px 0 12px' }}>Shared with you</h3>}
+      {sharedBoards.map((b) => (
+        <div key={b.id} className="board-row">
+          <div className="panel-head">
+            <strong>{b.title}</strong>
+            <span className="tag">Shared by @{usernameOf(b.userId)}</span>
+            <button className="mini-btn danger" style={{ marginLeft: 'auto' }} onClick={() => leaveBoard(b)}>Leave board</button>
+          </div>
+          {thumbs(b)}
         </div>
       ))}
     </>

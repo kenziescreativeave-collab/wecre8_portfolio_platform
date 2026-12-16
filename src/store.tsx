@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 export type Availability = 'Taking Clients' | 'Open to Collab' | 'Not Available';
 export type Visibility = 'public' | 'link' | 'password';
 export type BoardCategory = 'personal' | 'community';
+export type PortfolioTheme = 'light' | 'dark';
 
 export interface Account {
   id: string;
@@ -32,6 +33,7 @@ export interface Profile {
   ctaLabel: string;
   ctaUrl: string;
   accent: string;
+  theme: PortfolioTheme;
   about: string;
   avatar: string;
   banner: string;
@@ -83,10 +85,11 @@ export type BoardItem = { kind: 'project'; projectId: string } | { kind: 'image'
 
 export interface Board {
   id: string;
-  userId: string;
+  userId: string; // owner
   title: string;
   category: BoardCategory;
   items: BoardItem[];
+  members?: string[]; // invited collaborator user ids (excludes owner)
 }
 
 export interface DB {
@@ -105,7 +108,22 @@ const SESSION_KEY = 'wecr8.session.v2';
 
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 export const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/gif'];
-export const CATEGORIES = ['Graphic Design', 'Photography', 'Hair & Beauty', 'Fashion & Art'];
+export const CATEGORIES = [
+  'Graphic Design',
+  'Photography',
+  'Hair & Beauty',
+  'Fashion & Apparel',
+  'Illustration',
+  'UI/UX & Web Design',
+  'Branding & Identity',
+  '3D & Motion',
+  'Fine Art & Painting',
+  'Makeup & Nail Art',
+  'Interior & Architecture',
+  'Videography & Film',
+  'Typography',
+  'Packaging',
+];
 
 export const uid = (prefix: string) => `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
 
@@ -201,6 +219,7 @@ function seedDb(demoHash: string): DB {
         ctaLabel: 'Book Me',
         ctaUrl: 'mailto:jane@wecr8.demo',
         accent: '#6B3A24',
+        theme: 'light',
         about: 'Lorem ipsum dolor sit amet consectetur adipiscing elit. Quisque faucibus ex sapien vitae pellentesque sem placerat.',
         avatar: '',
         banner: '',
@@ -228,7 +247,7 @@ function seedDb(demoHash: string): DB {
         title: 'Shirt Design | Process, Creation',
         description: 'Full process for a streetwear tee: sketch, vectorize, mockup.',
         tags: ['tee', 'streetwear'],
-        categories: ['Graphic Design', 'Fashion & Art'],
+        categories: ['Graphic Design', 'Fashion & Apparel'],
         tools: ['Procreate', 'Illustrator'],
         status: 'published',
         cover: shirt,
@@ -290,6 +309,14 @@ function seedDb(demoHash: string): DB {
   };
 }
 
+// Fills fields added after a user's data was first saved, so older localStorage data keeps working.
+function normalizeDb(db: DB): DB {
+  return {
+    ...db,
+    profiles: db.profiles.map((p) => ({ ...p, theme: p.theme ?? 'light' })),
+  };
+}
+
 // Seeded demo account: jane@wecr8.demo / wecr8demo
 export async function getSeedDb(): Promise<DB> {
   return seedDb(await sha256('wecr8demo'));
@@ -313,7 +340,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       const raw = localStorage.getItem(DB_KEY);
-      setDb(raw ? (JSON.parse(raw) as DB) : await getSeedDb());
+      setDb(raw ? normalizeDb(JSON.parse(raw) as DB) : await getSeedDb());
       const s = localStorage.getItem(SESSION_KEY);
       if (s) setSession(JSON.parse(s) as Session);
     })();
@@ -354,6 +381,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ctaLabel: 'Link',
             ctaUrl: '',
             accent: '#0D9488',
+            theme: 'light',
             about: '',
             avatar: '',
             banner: '',

@@ -53,8 +53,10 @@ export default function Portfolio() {
   const accentStyle = { ['--accent' as string]: profile.accent } as CSSProperties;
 
   return (
-    <div style={{ ...accentStyle, minHeight: '100vh' }}>
+    <div>
       <TopNav />
+      {/* Theme and creator accent apply to portfolio content only; the navbar stays brand teal. */}
+      <div className={`portfolio-theme theme-${profile.theme}`} style={{ ...accentStyle, minHeight: '100vh' }}>
       <div className={profile.banner ? 'cover' : 'cover empty'} style={profile.banner ? { backgroundImage: `url(${profile.banner})` } : undefined} />
 
       <div className="portfolio">
@@ -182,6 +184,7 @@ export default function Portfolio() {
           }
         />
       )}
+      </div>
     </div>
   );
 }

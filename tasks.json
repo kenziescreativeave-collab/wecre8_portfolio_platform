@@ -1,0 +1,27 @@
+[
+  {
+    "content": "[HOME-1] Remove Mandy Malcolm alt text, align hero nav, center category grid",
+    "id": "1",
+    "status": "completed"
+  },
+  {
+    "content": "[DASH-1] Public page link opens in new tab",
+    "id": "2",
+    "status": "completed"
+  },
+  {
+    "content": "[BOARD-1] Add Board.members, invite-by-username, owner delete, member leave",
+    "id": "3",
+    "status": "completed"
+  },
+  {
+    "content": "[EXPLORE-1] Expand CATEGORIES list and wrap filter pills",
+    "id": "4",
+    "status": "completed"
+  },
+  {
+    "content": "[VERIFY-1] Typecheck/build and verify in browser",
+    "id": "5",
+    "status": "completed"
+  }
+]

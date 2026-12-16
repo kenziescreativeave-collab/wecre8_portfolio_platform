@@ -1,0 +1,32 @@
+[
+  {
+    "content": "[nav-1] Remove MY PORTFOLIO link from TopNav (both variants)",
+    "id": "1",
+    "status": "pending"
+  },
+  {
+    "content": "[settings-2] Add /dashboard/settings route; lock display name on Dashboard/Portfolio; move name edit there",
+    "id": "2",
+    "status": "pending"
+  },
+  {
+    "content": "[theme-3] Add profile theme (light/dark) to store + Dashboard toggle + Portfolio dark styles, keep accent",
+    "id": "3",
+    "status": "pending"
+  },
+  {
+    "content": "[links-4] Hide Label/URL inputs until + clicked for Social, Links, Tools",
+    "id": "4",
+    "status": "pending"
+  },
+  {
+    "content": "[builder-5] Behance-style builder: compact 260-280px sidebar, click/drop upload, zero-gap blocks, hover controls, insert seams",
+    "id": "5",
+    "status": "pending"
+  },
+  {
+    "content": "[verify-6] tsc + vite build; commit only after user asks",
+    "id": "6",
+    "status": "pending"
+  }
+]
