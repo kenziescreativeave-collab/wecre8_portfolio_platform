@@ -56,6 +56,8 @@ img { display: block; max-width: 100%; }
 .collage .avatar img { width: 100%; height: 100%; object-fit: cover; }
 .collage .name { position: absolute; left: 310px; top: 40px; z-index: 3; font-size: 26px; color: #111; font-weight: 500; }
 
+.collage-img { max-width: 720px; margin: 30px auto 0; }
+.collage-img img { width: 100%; height: auto; }
 .section { padding: 64px 0; text-align: center; }
 .section h2 { font-family: 'Bebas Neue', Impact, sans-serif; font-size: 36px; letter-spacing: 0.04em; color: var(--accent); margin: 0; font-weight: 400; }
 .section .lead { color: var(--muted); margin: 6px 0 28px; }

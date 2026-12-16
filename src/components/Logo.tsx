@@ -1,67 +1,35 @@
-import { useId } from 'react';
-
 interface LogoProps {
   color?: string;
   height?: number;
 }
 
-// Wordmark "WECR" + script "8". The 8 has a knockout stroke: letters behind the 8
-// outline are masked out so the background shows through (transparent outer stroke).
+// Uses the untouched /public/logo/wecre8.svg as a CSS mask so the logo takes any
+// color (white on the landing hero, teal elsewhere). The SVG file itself is not modified.
+// The mask is cropped to the wordmark bounds inside the 500x500 artboard.
+const LOGO_SRC = '/logo/wecre8.svg';
+const ASPECT = 442 / 169; // wordmark width / height in artboard units
+
 export function Logo({ color = '#FFFFFF', height = 56 }: LogoProps) {
-  const id = useId().replace(/:/g, '');
+  const url = `url(${LOGO_SRC})`;
   return (
-    <svg
+    <span
       role="img"
       aria-label="WECR8"
-      viewBox="0 0 330 100"
-      height={height}
-      style={{ display: 'block', overflow: 'visible' }}
-    >
-      <defs>
-        <mask id={`ko-${id}`} maskUnits="userSpaceOnUse" x="-20" y="-20" width="380" height="140">
-          <rect x="-20" y="-20" width="380" height="140" fill="white" />
-          <text
-            x="212"
-            y="92"
-            fontFamily="'Playfair Display', 'Brush Script MT', 'Snell Roundhand', cursive"
-            fontStyle="italic"
-            fontSize="128"
-            fill="black"
-            stroke="black"
-            strokeWidth="14"
-            strokeLinejoin="round"
-          >
-            8
-          </text>
-        </mask>
-      </defs>
-      <text
-        x="0"
-        y="88"
-        fontFamily="'Bebas Neue', 'Oswald', Impact, 'Arial Narrow', sans-serif"
-        fontWeight="700"
-        fontSize="112"
-        letterSpacing="2"
-        fill={color}
-        mask={`url(#ko-${id})`}
-        textLength="200"
-        lengthAdjust="spacingAndGlyphs"
-      >
-        WECR
-      </text>
-      <text
-        x="212"
-        y="92"
-        fontFamily="'Playfair Display', 'Brush Script MT', 'Snell Roundhand', cursive"
-        fontStyle="italic"
-        fontSize="128"
-        fill="none"
-        stroke={color}
-        strokeWidth="3"
-      >
-        8
-      </text>
-    </svg>
+      style={{
+        display: 'block',
+        height,
+        width: height * ASPECT,
+        backgroundColor: color,
+        WebkitMaskImage: url,
+        maskImage: url,
+        WebkitMaskRepeat: 'no-repeat',
+        maskRepeat: 'no-repeat',
+        WebkitMaskSize: `${(500 / 442) * 100}% auto`,
+        maskSize: `${(500 / 442) * 100}% auto`,
+        WebkitMaskPosition: '50% 54.1%',
+        maskPosition: '50% 54.1%',
+      }}
+    />
   );
 }
 

@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { Logo } from '../components/Logo';
-import { svgCover } from '../store';
 
 const CATEGORIES = [
   { label: 'GRAPHIC DESIGN', icon: '◐' },
@@ -43,20 +42,8 @@ export default function Landing() {
           </p>
           <Link className="btn pill" to="/signup">Create your portfolio</Link>
 
-          <div className="collage" aria-hidden="true">
-            <div className="card" style={{ width: 230, height: 200, left: 0, top: 150, transform: 'rotate(-6deg)' }}>
-              <img src={svgCover('#fde68a', '#f472b6', 'PACKAGING')} alt="" />
-            </div>
-            <div className="card" style={{ width: 260, height: 230, left: 170, top: 90, transform: 'rotate(2deg)', zIndex: 2 }}>
-              <img src={svgCover('#99f6e4', '#0f766e', 'BRAND')} alt="" />
-            </div>
-            <div className="card" style={{ width: 230, height: 200, right: 0, top: 150, transform: 'rotate(5deg)' }}>
-              <img src={svgCover('#c4b5fd', '#4c1d95', 'MERCH')} alt="" />
-            </div>
-            <div className="avatar">
-              <img src={svgCover('#f59e0b', '#be123c', 'MM')} alt="" />
-            </div>
-            <div className="name">Mandy Malcolm</div>
+          <div className="collage-img">
+            <img src="/images/landing-collage.png" alt="Mandy Malcolm portfolio showcase" />
           </div>
         </div>
       </header>
