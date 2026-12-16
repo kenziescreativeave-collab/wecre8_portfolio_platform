@@ -1,0 +1,32 @@
+[
+  {
+    "content": "[nav-1] TopNav: force teal accent, LOGIN/LOG OUT teal pill buttons, teal logo, hero variant pill",
+    "id": "1",
+    "status": "completed"
+  },
+  {
+    "content": "[dash-2] Dashboard: remove WE8 corner badge and Upload banner text, avatar placeholder text, sidebar identity stack, status pill, compact list add-rows",
+    "id": "2",
+    "status": "completed"
+  },
+  {
+    "content": "[port-3] Portfolio: remove WE8 corner badge",
+    "id": "3",
+    "status": "completed"
+  },
+  {
+    "content": "[explore-4] Explore: remove discovery tabs, add All chip, unified feed",
+    "id": "4",
+    "status": "completed"
+  },
+  {
+    "content": "[builder-5] ProjectBuilder: teal logo, SVG starter icons, max-width 1280px, viewport-fit sidebar",
+    "id": "5",
+    "status": "completed"
+  },
+  {
+    "content": "[verify-6] Run tsc/build and check dev server renders each route",
+    "id": "6",
+    "status": "completed"
+  }
+]

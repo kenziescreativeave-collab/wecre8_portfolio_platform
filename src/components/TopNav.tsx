@@ -1,8 +1,13 @@
 import { Link, useLocation } from 'react-router-dom';
+import type { CSSProperties } from 'react';
 import { Logo } from './Logo';
 import { useStore } from '../store';
 
-// Shared header. Logged out: LOGIN. Logged in: Dashboard + My Portfolio, LOGIN hidden.
+const BRAND_TEAL = '#0D9488';
+// Navbar is always brand teal, even when rendered inside a page that sets a user-custom accent.
+const brandVars = { ['--accent' as string]: BRAND_TEAL } as CSSProperties;
+
+// Shared header. Logged out: LOGIN button. Logged in: Dashboard + My Portfolio + LOG OUT button.
 export function TopNav({ variant = 'app' }: { variant?: 'app' | 'hero' }) {
   const { db, session, signOut } = useStore();
   const location = useLocation();
@@ -11,24 +16,25 @@ export function TopNav({ variant = 'app' }: { variant?: 'app' | 'hero' }) {
 
   if (variant === 'hero') {
     return (
-      <nav className="topbar">
+      <nav className="topbar" style={brandVars}>
         <Link to="/explore">EXPLORE</Link>
         {me ? (
           <>
             <Link to="/dashboard">DASHBOARD</Link>
             <Link to={`/${me.username}`}>MY PORTFOLIO</Link>
+            <button type="button" className="nav-btn" onClick={signOut}>LOG OUT</button>
           </>
         ) : (
-          <Link to="/login">LOGIN</Link>
+          <Link to="/login" className="nav-btn">LOGIN</Link>
         )}
       </nav>
     );
   }
 
   return (
-    <nav className="nav">
-      <Link to="/" aria-label="WECR8 home" style={{ color: 'var(--ink)' }}>
-        <Logo color="var(--accent)" height={36} />
+    <nav className="nav" style={brandVars}>
+      <Link to="/" aria-label="WECR8 home" style={{ color: BRAND_TEAL }}>
+        <Logo color={BRAND_TEAL} height={36} />
       </Link>
       <div className="links">
         <Link to="/" className={isActive('/')}>HOME</Link>
@@ -37,10 +43,10 @@ export function TopNav({ variant = 'app' }: { variant?: 'app' | 'hero' }) {
           <>
             <Link to="/dashboard" className={isActive('/dashboard')}>DASHBOARD</Link>
             <Link to={`/${me.username}`}>MY PORTFOLIO</Link>
-            <button className="btn ghost" style={{ padding: '6px 12px' }} onClick={signOut}>Log out</button>
+            <button type="button" className="nav-btn" onClick={signOut}>LOG OUT</button>
           </>
         )}
-        {!me && <Link to="/login">LOGIN</Link>}
+        {!me && <Link to="/login" className="nav-btn">LOGIN</Link>}
       </div>
     </nav>
   );

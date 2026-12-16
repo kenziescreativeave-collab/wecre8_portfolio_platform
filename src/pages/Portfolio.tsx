@@ -1,7 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { TopNav } from '../components/TopNav';
-import { We8Badge } from '../components/Logo';
 import { bumpAnalytics, useStore, type Block, type Board, type Project } from '../store';
 
 type Tab = 'projects' | 'boards' | 'collabs';
@@ -56,9 +55,7 @@ export default function Portfolio() {
   return (
     <div style={{ ...accentStyle, minHeight: '100vh' }}>
       <TopNav />
-      <div className={profile.banner ? 'cover' : 'cover empty'} style={profile.banner ? { backgroundImage: `url(${profile.banner})` } : undefined}>
-        <div className="we8-pos"><We8Badge size={56} /></div>
-      </div>
+      <div className={profile.banner ? 'cover' : 'cover empty'} style={profile.banner ? { backgroundImage: `url(${profile.banner})` } : undefined} />
 
       <div className="portfolio">
         <aside className="sidebar">

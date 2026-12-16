@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type CSSProperties } from 'react';
+import { useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ProjectSettingsModal } from '../components/ProjectSettingsModal';
 import { Logo } from '../components/Logo';
@@ -13,12 +13,56 @@ import {
 
 type BlockType = Block['type'];
 
-const BLOCK_OPTIONS: { type: BlockType; label: string; icon: string }[] = [
-  { type: 'image', label: 'Image', icon: '🖼' },
-  { type: 'text', label: 'Text', icon: 'T' },
-  { type: 'video', label: 'Video & Audio', icon: '▶' },
-  { type: 'embed', label: 'Embed', icon: '</>' },
-  { type: 'grid', label: 'Photo Grid', icon: '▦' },
+// Uniform 22px stroke icons (currentColor) so all starter circles render identically.
+const svgProps = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+
+const BLOCK_OPTIONS: { type: BlockType; label: string; icon: ReactNode }[] = [
+  {
+    type: 'image', label: 'Image',
+    icon: (
+      <svg {...svgProps}>
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <circle cx="9" cy="10" r="1.8" />
+        <path d="M21 16l-5-5-8 8" />
+      </svg>
+    ),
+  },
+  {
+    type: 'text', label: 'Text',
+    icon: (
+      <svg {...svgProps}>
+        <path d="M5 6V4h14v2M12 4v16M9 20h6" />
+      </svg>
+    ),
+  },
+  {
+    type: 'video', label: 'Video & Audio',
+    icon: (
+      <svg {...svgProps}>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M10 9.5v5l4-2.5z" />
+      </svg>
+    ),
+  },
+  {
+    type: 'embed', label: 'Embed',
+    icon: (
+      <svg {...svgProps}>
+        <path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" />
+      </svg>
+    ),
+  },
+  {
+    type: 'grid', label: 'Photo Grid',
+    icon: (
+      <svg {...svgProps}>
+        <rect x="3" y="3" width="7.5" height="7.5" rx="1.5" />
+        <rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5" />
+        <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" />
+        <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5" />
+      </svg>
+    ),
+  },
 ];
 
 function newBlock(type: BlockType): Block {
@@ -104,7 +148,7 @@ export default function ProjectBuilder() {
       <header className="builder-top">
         <div className="builder-top-left">
           <Link className="round-btn" to="/dashboard" aria-label="Back to dashboard">‹</Link>
-          <Logo color="var(--accent)" height={34} />
+          <Logo color="#0D9488" height={34} />
         </div>
         <div className="builder-top-right">
           <button className="btn ghost" onClick={saveDraft}>Save as Draft</button>

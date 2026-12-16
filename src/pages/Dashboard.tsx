@@ -1,7 +1,6 @@
 import { useState, type ChangeEvent, type CSSProperties, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { TopNav } from '../components/TopNav';
-import { We8Badge } from '../components/Logo';
 import {
   ACCEPTED_TYPES,
   emptyProject,
@@ -53,38 +52,39 @@ export default function Dashboard() {
     <div style={{ ...accent, minHeight: '100vh', background: '#f8f8f8' }}>
       <TopNav />
 
-      {/* Banner upload zone */}
-      <div className={profile.banner ? 'cover' : 'cover empty'} style={profile.banner ? { backgroundImage: `url(${profile.banner})` } : undefined}>
-        <div className="we8-pos"><We8Badge size={56} /></div>
+      {/* Banner upload zone: the whole banner is the upload target */}
+      <label
+        className={profile.banner ? 'cover banner-zone' : 'cover empty banner-zone'}
+        style={profile.banner ? { backgroundImage: `url(${profile.banner})` } : undefined}
+        aria-label="Upload banner image"
+      >
         {!profile.banner && (
           <div className="banner-empty">
             <strong>Add a Banner Image</strong>
             <span>Dimensions 3200 x 410px</span>
           </div>
         )}
-        <label className="banner-upload">
-          {profile.banner ? 'Change banner' : 'Upload banner'}
-          <input type="file" accept={ACCEPTED_TYPES.join(',')} hidden onChange={onImage('banner')} />
-        </label>
-      </div>
+        <input type="file" accept={ACCEPTED_TYPES.join(',')} hidden onChange={onImage('banner')} />
+      </label>
 
       <div className="dash-layout">
         <aside className="sidebar dash-sidebar">
-          {/* Circle profile photo uploader */}
+          {/* Profile picture: the large overlapping circle is strictly the user's photo */}
           <label className="avatar-upload" title="Add a profile picture">
             {profile.avatar ? (
               <img src={profile.avatar} alt={profile.displayName} />
             ) : (
-              <img src="/logo/Circle.svg" alt="Add a profile picture" />
+              <span className="avatar-empty">Add a<br />Profile Picture</span>
             )}
             <input type="file" accept={ACCEPTED_TYPES.join(',')} hidden onChange={onImage('avatar')} />
           </label>
 
-          <InlineText value={profile.displayName} label="Display name" className="sidebar-name" onSave={(v) => setProfile({ displayName: v })} />
-
-          <InlineSelect label="Edit Availability" value={profile.availability} options={AVAILABILITY} onSave={(v) => setProfile({ availability: v as Availability })} />
-          <InlineText value={profile.title} label="Edit Title" placeholder="Brand Design | Clothing Mockups" onSave={(v) => setProfile({ title: v })} />
-          <InlineText value={profile.location} label="Edit Location" onSave={(v) => setProfile({ location: v })} />
+          <div className="dash-identity">
+            <InlineText value={profile.displayName} label="Display name" className="sidebar-name" onSave={(v) => setProfile({ displayName: v })} />
+            <InlineSelect label="Edit Availability" value={profile.availability} options={AVAILABILITY} onSave={(v) => setProfile({ availability: v as Availability })} />
+            <InlineText value={profile.title} label="Edit Title" placeholder="Brand Design | Clothing Mockups" onSave={(v) => setProfile({ title: v })} />
+            <InlineText value={profile.location} label="Edit Location" onSave={(v) => setProfile({ location: v })} />
+          </div>
 
           <CtaEditor profile={profile} setProfile={setProfile} />
 
@@ -96,7 +96,7 @@ export default function Dashboard() {
           </div>
 
           <div className="side-section">
-            <label className="hint" htmlFor="dash-about">Add Description &amp; Header</label>
+            <label className="side-label" htmlFor="dash-about">Add Description &amp; Header</label>
             <textarea id="dash-about" className="about-box" value={profile.about} onChange={(e) => setProfile({ about: e.target.value })} />
           </div>
 
@@ -204,13 +204,16 @@ function InlineSelect({ label, value, options, onSave }: { label: string; value:
   const [editing, setEditing] = useState(false);
   if (!editing) {
     return (
-      <button type="button" className="inline-trigger" onClick={() => setEditing(true)}>
-        {value || label}
-      </button>
+      <div className="status-row">
+        <button type="button" className="status-pill" onClick={() => setEditing(true)} aria-label={label}>
+          {value || 'Set availability'}
+        </button>
+        <button type="button" className="icon-btn" onClick={() => setEditing(true)} aria-label={label} title={label}>✎</button>
+      </div>
     );
   }
   return (
-    <select autoFocus aria-label={label} className="inline-input" value={value} onBlur={() => setEditing(false)}
+    <select autoFocus aria-label={label} className="inline-input status-select" value={value} onBlur={() => setEditing(false)}
       onChange={(e) => { onSave(e.target.value); setEditing(false); }}>
       {options.map((o) => <option key={o}>{o}</option>)}
     </select>
@@ -266,9 +269,9 @@ function ListEditor({
           <button className="icon-btn danger" aria-label={`Remove ${it.label}`} onClick={() => onChange(items.filter((_, j) => j !== i))}>✕</button>
         </div>
       ))}
-      <div className="add-row">
-        <input placeholder={placeholders[0]} value={label} onChange={(e) => setLabel(e.target.value)} disabled={full} />
-        <input placeholder={placeholders[1]} value={url} onChange={(e) => setUrl(e.target.value)} disabled={full} />
+      <div className="link-add">
+        <input placeholder={placeholders[0]} value={label} onChange={(e) => setLabel(e.target.value)} disabled={full} aria-label={`${title} label`} />
+        <input placeholder={placeholders[1]} value={url} onChange={(e) => setUrl(e.target.value)} disabled={full} aria-label={`${title} URL`} />
         <button type="button" className="plus-btn" onClick={add} aria-label={`Add to ${title}`} disabled={full}>+</button>
       </div>
     </div>
@@ -294,9 +297,9 @@ function ToolEditor({ tools, onChange }: { tools: Profile['tools']; onChange: (t
           </button>
         ))}
       </div>
-      <div className="add-row">
-        <input placeholder="Tool name or website" value={name} onChange={(e) => setName(e.target.value)} />
-        <input placeholder="Icon URL (optional)" value={icon} onChange={(e) => setIcon(e.target.value)} />
+      <div className="link-add">
+        <input placeholder="Tool name or website" value={name} onChange={(e) => setName(e.target.value)} aria-label="Tool name" />
+        <input placeholder="Icon URL (optional)" value={icon} onChange={(e) => setIcon(e.target.value)} aria-label="Tool icon URL" />
         <button type="button" className="plus-btn" onClick={add} aria-label="Add tool">+</button>
       </div>
       <label className="hint" style={{ display: 'block', marginTop: 4 }}>
@@ -338,10 +341,10 @@ function ProjectsTab({ projects, onCreate, update }: { projects: Project[]; onCr
             <img src={p.cover || undefined} alt={p.title} style={{ background: '#d9d9d9' }} />
             {p.pinned && <span className="pin-badge">PINNED</span>}
             {p.status === 'draft' && <span className="pin-badge" style={{ top: 'auto', bottom: 8, right: 8 }}>DRAFT</span>}
-            <div className="overlay" style={{ opacity: 1, background: 'linear-gradient(transparent 40%, rgba(0,0,0,.8))' }}>
+            <div className="overlay">
               <strong>{p.title || 'Untitled project'}</strong>
               <small>{p.categories.join(' · ')}</small>
-              <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+              <div className="card-tools">
                 <Link className="mini-btn" to={`/dashboard/project/${p.id}`}>Edit</Link>
                 <button className="mini-btn" onClick={() => setProject(p.id, { pinned: !p.pinned })}>{p.pinned ? 'Unpin' : 'Pin'}</button>
                 <button className="mini-btn danger" onClick={() => update((d) => ({ ...d, projects: d.projects.filter((x) => x.id !== p.id) }))}>Delete</button>
