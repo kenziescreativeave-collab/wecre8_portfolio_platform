@@ -1,12 +1,26 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 export type Availability = 'Taking Clients' | 'Open to Collab' | 'Not Available';
+export type Visibility = 'public' | 'link' | 'password';
+export type BoardCategory = 'personal' | 'community';
 
 export interface Account {
   id: string;
   email: string;
   passwordHash: string;
   username: string;
+}
+
+export interface Labeled {
+  label: string;
+  url: string;
+}
+
+export interface Analytics {
+  profileViews: number;
+  projectViews: number;
+  ctaClicks: number;
+  boardSaves: number;
 }
 
 export interface Profile {
@@ -22,28 +36,43 @@ export interface Profile {
   avatar: string;
   banner: string;
   logo: string;
-  socials: { pinterest?: string; instagram?: string };
-  links: { label: string; url: string }[];
+  socials: Labeled[];
+  links: Labeled[];
   tools: { name: string; icon: string }[];
   memberSince: string;
-  analytics: { profileViews: number; projectViews: number; ctaClicks: number; boardSaves: number };
+  analytics: Analytics;
 }
 
-export interface Slice {
+export type Block =
+  | { id: string; type: 'image'; src: string }
+  | { id: string; type: 'text'; text: string }
+  | { id: string; type: 'video'; url: string }
+  | { id: string; type: 'embed'; url: string }
+  | { id: string; type: 'grid'; images: string[] };
+
+export interface Attachment {
+  name: string;
   src: string;
-  type: 'image/jpeg' | 'image/png' | 'image/gif';
 }
 
 export interface Project {
   id: string;
   userId: string;
   title: string;
-  categories: string[];
   description: string;
-  cover: string;
-  slices: Slice[];
+  tags: string[];
+  categories: string[];
   tools: string[];
   collaborators: string[];
+  visibility: Visibility;
+  password: string;
+  publishAt: string;
+  adult: boolean;
+  status: 'draft' | 'published';
+  cover: string;
+  blocks: Block[];
+  attachments: Attachment[];
+  cta: Labeled;
   pinned: boolean;
   views: number;
   likes: number;
@@ -56,6 +85,7 @@ export interface Board {
   id: string;
   userId: string;
   title: string;
+  category: BoardCategory;
   items: BoardItem[];
 }
 
@@ -70,10 +100,15 @@ export interface Session {
   userId: string;
 }
 
-const DB_KEY = 'wecr8.db.v1';
-const SESSION_KEY = 'wecr8.session.v1';
+const DB_KEY = 'wecr8.db.v2';
+const SESSION_KEY = 'wecr8.session.v2';
 
-// Placeholder covers encoded as SVG data URIs so the demo looks complete offline.
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+export const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/gif'];
+export const CATEGORIES = ['Graphic Design', 'Photography', 'Hair & Beauty', 'Fashion & Art'];
+
+export const uid = (prefix: string) => `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
+
 export const svgCover = (a: string, b: string, label: string) =>
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
@@ -85,6 +120,28 @@ export const svgCover = (a: string, b: string, label: string) =>
         text-anchor="middle" dominant-baseline="middle">${label}</text></svg>`,
   );
 
+export function readFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result as string);
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+}
+
+// Validates type and size, then returns a data URL (or null if rejected).
+export async function readImage(file: File): Promise<string | null> {
+  if (!ACCEPTED_TYPES.includes(file.type)) {
+    alert(`${file.name}: only JPEG, PNG and GIF are supported.`);
+    return null;
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    alert(`${file.name}: files must be 50MB or smaller.`);
+    return null;
+  }
+  return readFile(file);
+}
+
 export async function sha256(text: string): Promise<string> {
   const data = new TextEncoder().encode(text);
   const buf = await crypto.subtle.digest('SHA-256', data);
@@ -93,8 +150,45 @@ export async function sha256(text: string): Promise<string> {
     .join('');
 }
 
+export function bumpAnalytics(d: DB, userId: string, key: keyof Analytics): DB {
+  return {
+    ...d,
+    profiles: d.profiles.map((p) =>
+      p.userId === userId ? { ...p, analytics: { ...p.analytics, [key]: p.analytics[key] + 1 } } : p,
+    ),
+  };
+}
+
+export function emptyProject(userId: string, overrides: Partial<Project> = {}): Project {
+  return {
+    id: uid('p'),
+    userId,
+    title: '',
+    description: '',
+    tags: [],
+    categories: [],
+    tools: [],
+    collaborators: [],
+    visibility: 'public',
+    password: '',
+    publishAt: '',
+    adult: false,
+    status: 'draft',
+    cover: '',
+    blocks: [],
+    attachments: [],
+    cta: { label: '', url: '' },
+    pinned: false,
+    views: 0,
+    likes: 0,
+    createdAt: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
 function seedDb(demoHash: string): DB {
   const now = '2026-12-12T00:00:00.000Z';
+  const shirt = svgCover('#fdba74', '#7c2d12', 'TEE 01');
   return {
     accounts: [{ id: 'u_jane', email: 'jane@wecr8.demo', passwordHash: demoHash, username: 'janedoe' }],
     profiles: [
@@ -106,13 +200,15 @@ function seedDb(demoHash: string): DB {
         availability: 'Taking Clients',
         ctaLabel: 'Book Me',
         ctaUrl: 'mailto:jane@wecr8.demo',
-        accent: '#0D9488',
-        about:
-          'Lorem ipsum dolor sit amet consectetur adipiscing elit. Quisque faucibus ex sapien vitae pellentesque sem placerat.',
-        avatar: svgCover('#f59e0b', '#be123c', 'JD'),
-        banner: svgCover('#5b2e1e', '#3b1a10', 'JANE DOE'),
+        accent: '#6B3A24',
+        about: 'Lorem ipsum dolor sit amet consectetur adipiscing elit. Quisque faucibus ex sapien vitae pellentesque sem placerat.',
+        avatar: '',
+        banner: '',
         logo: '',
-        socials: { pinterest: 'https://pinterest.com', instagram: 'https://instagram.com' },
+        socials: [
+          { label: 'Pinterest', url: 'https://pinterest.com' },
+          { label: 'Instagram', url: 'https://instagram.com' },
+        ],
         links: [
           { label: 'Inquiry Form', url: 'https://example.com/inquiry' },
           { label: 'Contact Me', url: 'mailto:jane@wecr8.demo' },
@@ -121,67 +217,70 @@ function seedDb(demoHash: string): DB {
           { name: 'Procreate', icon: '' },
           { name: 'Photoshop', icon: '' },
           { name: 'Illustrator', icon: '' },
-          { name: 'Figma', icon: '' },
         ],
         memberSince: now,
-        analytics: { profileViews: 1280, projectViews: 4312, ctaClicks: 86, boardSaves: 139 },
+        analytics: { profileViews: 1281, projectViews: 4316, ctaClicks: 86, boardSaves: 139 },
       },
     ],
     projects: [
-      {
+      emptyProject('u_jane', {
         id: 'p1',
-        userId: 'u_jane',
         title: 'Shirt Design | Process, Creation',
-        categories: ['Graphic Design', 'Fashion & Art'],
         description: 'Full process for a streetwear tee: sketch, vectorize, mockup.',
-        cover: svgCover('#fdba74', '#7c2d12', 'TEE 01'),
-        slices: [
-          { src: svgCover('#fdba74', '#7c2d12', 'SLICE 1'), type: 'image/jpeg' },
-          { src: svgCover('#fb923c', '#9a3412', 'SLICE 2'), type: 'image/png' },
-        ],
+        tags: ['tee', 'streetwear'],
+        categories: ['Graphic Design', 'Fashion & Art'],
         tools: ['Procreate', 'Illustrator'],
-        collaborators: [],
+        status: 'published',
+        cover: shirt,
+        blocks: [
+          { id: 'b1', type: 'image', src: shirt },
+          { id: 'b2', type: 'text', text: 'Concept sketches and final vector cut.' },
+          {
+            id: 'b3',
+            type: 'grid',
+            images: [svgCover('#fb923c', '#9a3412', 'A'), svgCover('#fdba74', '#c2410c', 'B'), svgCover('#fed7aa', '#ea580c', 'C')],
+          },
+        ],
         pinned: true,
         views: 1204,
         likes: 88,
         createdAt: now,
-      },
-      {
+      }),
+      emptyProject('u_jane', {
         id: 'p2',
-        userId: 'u_jane',
         title: 'Mystic Threads | Branding, Merch',
-        categories: ['Graphic Design'],
         description: 'Tarot-inspired brand identity and merch line.',
-        cover: svgCover('#6d28d9', '#c4b5fd', 'MYSTIC'),
-        slices: [{ src: svgCover('#6d28d9', '#4c1d95', 'MYSTIC'), type: 'image/png' }],
+        tags: ['branding'],
+        categories: ['Graphic Design'],
         tools: ['Illustrator', 'Photoshop'],
         collaborators: ['John Doe'],
-        pinned: false,
+        status: 'published',
+        cover: svgCover('#6d28d9', '#c4b5fd', 'MYSTIC'),
+        blocks: [{ id: 'b4', type: 'image', src: svgCover('#6d28d9', '#4c1d95', 'MYSTIC') }],
         views: 640,
         likes: 41,
         createdAt: now,
-      },
-      {
+      }),
+      emptyProject('u_jane', {
         id: 'p3',
-        userId: 'u_jane',
         title: 'Senior 2025 | Event Graphics',
-        categories: ['Graphic Design'],
         description: 'Senior-year tee collage for a school event.',
-        cover: svgCover('#fca5a5', '#dc2626', 'SR 2025'),
-        slices: [{ src: svgCover('#fca5a5', '#991b1b', 'SR 2025'), type: 'image/jpeg' }],
+        categories: ['Graphic Design'],
         tools: ['Photoshop'],
-        collaborators: [],
-        pinned: false,
+        status: 'published',
+        cover: svgCover('#fca5a5', '#dc2626', 'SR 2025'),
+        blocks: [{ id: 'b5', type: 'image', src: svgCover('#fca5a5', '#991b1b', 'SR 2025') }],
         views: 390,
         likes: 17,
         createdAt: now,
-      },
+      }),
     ],
     boards: [
       {
         id: 'b1',
         userId: 'u_jane',
         title: 'Shirt Designs',
+        category: 'personal',
         items: [
           { kind: 'project', projectId: 'p1' },
           { kind: 'project', projectId: 'p3' },
@@ -191,16 +290,14 @@ function seedDb(demoHash: string): DB {
   };
 }
 
-// Demo sign-in for the seeded account: email jane@wecr8.demo / password "wecr8demo".
+// Seeded demo account: jane@wecr8.demo / wecr8demo
 export async function getSeedDb(): Promise<DB> {
-  const hash = await sha256('wecr8demo');
-  return seedDb(hash);
+  return seedDb(await sha256('wecr8demo'));
 }
 
 interface StoreValue {
   db: DB;
   session: Session | null;
-  ready: boolean;
   update: (fn: (db: DB) => DB) => void;
   signUp: (email: string, password: string, username: string) => Promise<string | null>;
   signIn: (email: string, password: string) => Promise<string | null>;
@@ -223,77 +320,73 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (db) {
-      try {
-        localStorage.setItem(DB_KEY, JSON.stringify(db));
-      } catch {
-        // Storage quota exceeded (large uploads). Data stays in memory for this session.
-      }
+    if (!db) return;
+    try {
+      localStorage.setItem(DB_KEY, JSON.stringify(db));
+    } catch {
+      // Quota exceeded: data stays in memory for this session only.
     }
   }, [db]);
 
-  const value: StoreValue | null = db
-    ? {
-        db,
-        session,
-        ready: true,
-        update: (fn) => setDb((prev) => (prev ? fn(prev) : prev)),
-        signUp: async (email, password, username) => {
-          const clean = username.toLowerCase().replace(/[^a-z0-9-]/g, '');
-          if (!clean) return 'Choose a username (letters, numbers, dashes).';
-          if (db.accounts.some((a) => a.email === email.toLowerCase())) return 'Email already registered.';
-          if (db.accounts.some((a) => a.username === clean)) return 'Username is taken.';
-          const id = 'u_' + crypto.randomUUID().slice(0, 8);
-          const passwordHash = await sha256(password);
-          const next: DB = {
-            ...db,
-            accounts: [...db.accounts, { id, email: email.toLowerCase(), passwordHash, username: clean }],
-            profiles: [
-              ...db.profiles,
-              {
-                userId: id,
-                displayName: username,
-                title: '',
-                location: '',
-                availability: 'Taking Clients',
-                ctaLabel: 'Link',
-                ctaUrl: '',
-                accent: '#0D9488',
-                about: '',
-                avatar: '',
-                banner: '',
-                logo: '',
-                socials: {},
-                links: [],
-                tools: [],
-                memberSince: new Date().toISOString(),
-                analytics: { profileViews: 0, projectViews: 0, ctaClicks: 0, boardSaves: 0 },
-              },
-            ],
-          };
-          setDb(next);
-          const s = { userId: id };
-          localStorage.setItem(SESSION_KEY, JSON.stringify(s));
-          setSession(s);
-          return null;
-        },
-        signIn: async (email, password) => {
-          const acc = db.accounts.find((a) => a.email === email.toLowerCase());
-          if (!acc) return 'No account with that email.';
-          if (acc.passwordHash !== (await sha256(password))) return 'Incorrect password.';
-          const s = { userId: acc.id };
-          localStorage.setItem(SESSION_KEY, JSON.stringify(s));
-          setSession(s);
-          return null;
-        },
-        signOut: () => {
-          localStorage.removeItem(SESSION_KEY);
-          setSession(null);
-        },
-      }
-    : null;
+  if (!db) return <div style={{ padding: 40 }}>Loading…</div>;
 
-  if (!value) return <div style={{ padding: 40 }}>Loading…</div>;
+  const value: StoreValue = {
+    db,
+    session,
+    update: (fn) => setDb((prev) => (prev ? fn(prev) : prev)),
+    signUp: async (email, password, username) => {
+      const clean = username.toLowerCase().replace(/[^a-z0-9-]/g, '');
+      if (!clean) return 'Choose a username (letters, numbers, dashes).';
+      if (db.accounts.some((a) => a.email === email.toLowerCase())) return 'Email already registered.';
+      if (db.accounts.some((a) => a.username === clean)) return 'Username is taken.';
+      const id = uid('u');
+      const next: DB = {
+        ...db,
+        accounts: [...db.accounts, { id, email: email.toLowerCase(), passwordHash: await sha256(password), username: clean }],
+        profiles: [
+          ...db.profiles,
+          {
+            userId: id,
+            displayName: username,
+            title: '',
+            location: '',
+            availability: 'Taking Clients',
+            ctaLabel: 'Link',
+            ctaUrl: '',
+            accent: '#0D9488',
+            about: '',
+            avatar: '',
+            banner: '',
+            logo: '',
+            socials: [],
+            links: [],
+            tools: [],
+            memberSince: new Date().toISOString(),
+            analytics: { profileViews: 0, projectViews: 0, ctaClicks: 0, boardSaves: 0 },
+          },
+        ],
+      };
+      setDb(next);
+      const s = { userId: id };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+      setSession(s);
+      return null;
+    },
+    signIn: async (email, password) => {
+      const acc = db.accounts.find((a) => a.email === email.toLowerCase());
+      if (!acc) return 'No account with that email.';
+      if (acc.passwordHash !== (await sha256(password))) return 'Incorrect password.';
+      const s = { userId: acc.id };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+      setSession(s);
+      return null;
+    },
+    signOut: () => {
+      localStorage.removeItem(SESSION_KEY);
+      setSession(null);
+    },
+  };
+
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -302,15 +395,3 @@ export function useStore(): StoreValue {
   if (!v) throw new Error('useStore must be used inside StoreProvider');
   return v;
 }
-
-export function readFile(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(r.result as string);
-    r.onerror = reject;
-    r.readAsDataURL(file);
-  });
-}
-
-export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
-export const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/gif'];

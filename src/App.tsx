@@ -5,6 +5,7 @@ import Auth from './pages/Auth';
 import Explore from './pages/Explore';
 import Dashboard from './pages/Dashboard';
 import Portfolio from './pages/Portfolio';
+import ProjectBuilder from './pages/ProjectBuilder';
 
 export default function App() {
   const { session } = useStore();
@@ -15,6 +16,7 @@ export default function App() {
       <Route path="/signup" element={session ? <Navigate to="/dashboard" replace /> : <Auth mode="signup" />} />
       <Route path="/explore" element={<Explore />} />
       <Route path="/dashboard" element={session ? <Dashboard /> : <Navigate to="/login" replace />} />
+      <Route path="/dashboard/project/:id" element={session ? <ProjectBuilder /> : <Navigate to="/login" replace />} />
       <Route path="/:username" element={<Portfolio />} />
     </Routes>
   );

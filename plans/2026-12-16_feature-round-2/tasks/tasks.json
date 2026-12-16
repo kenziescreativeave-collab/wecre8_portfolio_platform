@@ -1,0 +1,37 @@
+[
+  {
+    "id": "1",
+    "content": "[model-1] Rewrite store: blocks-based projects, board categories, social/link lists, v2 storage",
+    "status": "in_progress"
+  },
+  {
+    "id": "2",
+    "content": "[nav-2] Shared TopNav with auth-aware links; use on Landing/Explore/Dashboard/Builder",
+    "status": "pending"
+  },
+  {
+    "id": "3",
+    "content": "[dash-3] Rework Dashboard: banner, WE8 badge, stat cards, inline sidebar, Circle avatar, GET STARTED, accent",
+    "status": "pending"
+  },
+  {
+    "id": "4",
+    "content": "[builder-4] Project Builder page with blocks (Image/Text/Video&Audio/Embed/Photo Grid), right panel, top bar",
+    "status": "pending"
+  },
+  {
+    "id": "5",
+    "content": "[settings-5] Project Settings modal with exact sections and fields",
+    "status": "pending"
+  },
+  {
+    "id": "6",
+    "content": "[portfolio-6] Portfolio: Circle avatar, overlay case study from blocks, personal/community boards, accent",
+    "status": "pending"
+  },
+  {
+    "id": "7",
+    "content": "[verify-7] Type-check, build, dev-server smoke check, commit",
+    "status": "pending"
+  }
+]

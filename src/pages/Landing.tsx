@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Logo } from '../components/Logo';
+import { TopNav } from '../components/TopNav';
 
 const CATEGORIES = [
   { label: 'GRAPHIC DESIGN', icon: '◐' },
@@ -28,10 +29,7 @@ export default function Landing() {
     <div>
       <header className="hero">
         <div className="container">
-          <nav className="topbar">
-            <Link to="/explore">EXPLORE</Link>
-            <Link to="/login">LOGIN</Link>
-          </nav>
+          <TopNav variant="hero" />
           <div className="logo-wrap">
             <Logo color="#FFFFFF" height={96} />
           </div>
