@@ -67,9 +67,6 @@ export default function Auth({ mode }: { mode: 'login' | 'signup' }) {
             </>
           )}
         </p>
-        {mode === 'login' && (
-          <p className="hint">Demo: jane@wecr8.demo / wecr8demo</p>
-        )}
       </div>
     </div>
   );

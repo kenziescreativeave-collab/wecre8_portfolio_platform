@@ -103,8 +103,8 @@ export interface Session {
   userId: string;
 }
 
-const DB_KEY = 'wecr8.db.v2';
-const SESSION_KEY = 'wecr8.session.v2';
+const DB_KEY = 'wecr8.db.v3';
+const SESSION_KEY = 'wecr8.session.v3';
 
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 export const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/gif'];
@@ -204,109 +204,9 @@ export function emptyProject(userId: string, overrides: Partial<Project> = {}): 
   };
 }
 
-function seedDb(demoHash: string): DB {
-  const now = '2026-12-12T00:00:00.000Z';
-  const shirt = svgCover('#fdba74', '#7c2d12', 'TEE 01');
-  return {
-    accounts: [{ id: 'u_jane', email: 'jane@wecr8.demo', passwordHash: demoHash, username: 'janedoe' }],
-    profiles: [
-      {
-        userId: 'u_jane',
-        displayName: 'Jane Doe',
-        title: 'Brand Design | Clothing Mockups',
-        location: 'Atlanta, Georgia',
-        availability: 'Taking Clients',
-        ctaLabel: 'Book Me',
-        ctaUrl: 'mailto:jane@wecr8.demo',
-        accent: '#6B3A24',
-        theme: 'light',
-        about: 'Lorem ipsum dolor sit amet consectetur adipiscing elit. Quisque faucibus ex sapien vitae pellentesque sem placerat.',
-        avatar: '',
-        banner: '',
-        logo: '',
-        socials: [
-          { label: 'Pinterest', url: 'https://pinterest.com' },
-          { label: 'Instagram', url: 'https://instagram.com' },
-        ],
-        links: [
-          { label: 'Inquiry Form', url: 'https://example.com/inquiry' },
-          { label: 'Contact Me', url: 'mailto:jane@wecr8.demo' },
-        ],
-        tools: [
-          { name: 'Procreate', icon: '' },
-          { name: 'Photoshop', icon: '' },
-          { name: 'Illustrator', icon: '' },
-        ],
-        memberSince: now,
-        analytics: { profileViews: 1281, projectViews: 4316, ctaClicks: 86, boardSaves: 139 },
-      },
-    ],
-    projects: [
-      emptyProject('u_jane', {
-        id: 'p1',
-        title: 'Shirt Design | Process, Creation',
-        description: 'Full process for a streetwear tee: sketch, vectorize, mockup.',
-        tags: ['tee', 'streetwear'],
-        categories: ['Graphic Design', 'Fashion & Apparel'],
-        tools: ['Procreate', 'Illustrator'],
-        status: 'published',
-        cover: shirt,
-        blocks: [
-          { id: 'b1', type: 'image', src: shirt },
-          { id: 'b2', type: 'text', text: 'Concept sketches and final vector cut.' },
-          {
-            id: 'b3',
-            type: 'grid',
-            images: [svgCover('#fb923c', '#9a3412', 'A'), svgCover('#fdba74', '#c2410c', 'B'), svgCover('#fed7aa', '#ea580c', 'C')],
-          },
-        ],
-        pinned: true,
-        views: 1204,
-        likes: 88,
-        createdAt: now,
-      }),
-      emptyProject('u_jane', {
-        id: 'p2',
-        title: 'Mystic Threads | Branding, Merch',
-        description: 'Tarot-inspired brand identity and merch line.',
-        tags: ['branding'],
-        categories: ['Graphic Design'],
-        tools: ['Illustrator', 'Photoshop'],
-        collaborators: ['John Doe'],
-        status: 'published',
-        cover: svgCover('#6d28d9', '#c4b5fd', 'MYSTIC'),
-        blocks: [{ id: 'b4', type: 'image', src: svgCover('#6d28d9', '#4c1d95', 'MYSTIC') }],
-        views: 640,
-        likes: 41,
-        createdAt: now,
-      }),
-      emptyProject('u_jane', {
-        id: 'p3',
-        title: 'Senior 2025 | Event Graphics',
-        description: 'Senior-year tee collage for a school event.',
-        categories: ['Graphic Design'],
-        tools: ['Photoshop'],
-        status: 'published',
-        cover: svgCover('#fca5a5', '#dc2626', 'SR 2025'),
-        blocks: [{ id: 'b5', type: 'image', src: svgCover('#fca5a5', '#991b1b', 'SR 2025') }],
-        views: 390,
-        likes: 17,
-        createdAt: now,
-      }),
-    ],
-    boards: [
-      {
-        id: 'b1',
-        userId: 'u_jane',
-        title: 'Shirt Designs',
-        category: 'personal',
-        items: [
-          { kind: 'project', projectId: 'p1' },
-          { kind: 'project', projectId: 'p3' },
-        ],
-      },
-    ],
-  };
+// Fresh install: no accounts, profiles, projects or boards.
+function emptyDb(): DB {
+  return { accounts: [], profiles: [], projects: [], boards: [] };
 }
 
 // Fills fields added after a user's data was first saved, so older localStorage data keeps working.
@@ -315,11 +215,6 @@ function normalizeDb(db: DB): DB {
     ...db,
     profiles: db.profiles.map((p) => ({ ...p, theme: p.theme ?? 'light' })),
   };
-}
-
-// Seeded demo account: jane@wecr8.demo / wecr8demo
-export async function getSeedDb(): Promise<DB> {
-  return seedDb(await sha256('wecr8demo'));
 }
 
 interface StoreValue {
@@ -340,7 +235,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       const raw = localStorage.getItem(DB_KEY);
-      setDb(raw ? normalizeDb(JSON.parse(raw) as DB) : await getSeedDb());
+      setDb(raw ? normalizeDb(JSON.parse(raw) as DB) : emptyDb());
       const s = localStorage.getItem(SESSION_KEY);
       if (s) setSession(JSON.parse(s) as Session);
     })();
